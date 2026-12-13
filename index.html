@@ -48,6 +48,7 @@
   <div class="hint">Data is protected by row-level security: only clementy@mohg.com can read or change tickets.</div>
 </div>
 <div id="app">
+<div id="scanstatus" style="background:#f0ede8;padding:8px 24px;font-size:12px;color:#666"></div>
 <header><h1>Loop+ Ticketing Dashboard</h1><span class="meta" id="counts"></span><span class="meta" id="stamp"></span><button id="refresh" title="Request a fresh Outlook scan (laptop must be on)">Refresh</button><button id="signout">Sign out</button></header>
 <div class="bar">
   <button data-f="All" class="active">All</button><button data-f="Open">Open</button><button data-f="In Progress">In Progress</button><button data-f="Closed">Closed</button>
@@ -69,6 +70,25 @@ async function load() {
   DATA = data || [];
   render();
   document.getElementById('stamp').textContent = 'Synced: ' + new Date().toLocaleString('en-GB', { timeZone: 'Asia/Hong_Kong' }) + ' HKT';
+  const rq = await sb.from('loopplus_requests').select('requested_at,status,result').order('requested_at', { ascending: false }).limit(1);
+  if (rq.data && rq.data.length) {
+    const r = rq.data[0];
+    const t = new Date(r.requested_at).toLocaleString('en-GB', { timeZone: 'Asia/Hong_Kong' });
+    const ageMin = (Date.now() - new Date(r.requested_at).getTime()) / 60000;
+    const el = document.getElementById('scanstatus');
+    if (r.status === 'pending') {
+      el.style.color = '#9a6b1f';
+      el.textContent = ageMin > 3
+        ? `Refresh requested ${t} HKT - still queued. If this persists, the laptop watcher may be offline (laptop asleep or watcher stopped).`
+        : `Refresh requested ${t} HKT - scanning Outlook now, this page updates automatically...`;
+    } else if (r.status === 'error') {
+      el.style.color = '#b03030';
+      el.textContent = `Last refresh ${t} HKT failed: ${r.result || 'unknown error'}`;
+    } else {
+      el.style.color = '#2e7d52';
+      el.textContent = `Last refresh ${t} HKT: ${r.result || 'done'}`;
+    }
+  }
 }
 async function setStatus(id, status) {
   const { error } = await sb.from('loopplus_tickets').update({ status, last_update: new Date().toISOString().slice(0,16).replace('T',' ') }).eq('id', id);
