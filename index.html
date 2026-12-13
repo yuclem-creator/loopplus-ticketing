@@ -83,7 +83,7 @@ function render() {
   const rows = DATA.filter(t => (filter === 'All' || t.status === filter) && (!ql || JSON.stringify(t).toLowerCase().includes(ql)));
   document.getElementById('rows').innerHTML = rows.map(t => `<tr>
     <td class="type"><span class="code">${esc(t.issue_type)}</span><div class="sub" style="color:#bbb;font-size:10px">${esc(t.id)}</div></td>
-    <td class="desc">${esc(t.description)}<div class="sub">${esc(t.subject)} &middot; ${esc(t.time)}</div>${t.notes ? `<div class="note">${esc(t.notes)}</div>` : ''}</td>
+    <td class="desc">${esc(t.description)}<div class="sub">${esc(t.subject)} &middot; ${esc(t.time)}</div>${t.email_link ? `<div class="sub"><a href="${esc(t.email_link)}" target="_blank" style="color:#B59060;font-weight:600">Open email thread &rarr;</a></div>` : ''}${t.notes ? `<div class="note">${esc(t.notes)}</div>` : ''}</td>
     <td class="hotel">${esc(t.hotel_code || '-')}</td>
     <td class="sender">${esc(t.sender)}<div class="mb">${esc(t.mailbox)}</div></td>
     <td><span class="pill ${(t.status||'').replace(/ /g,'')}">${esc(t.status)}</span></td>
