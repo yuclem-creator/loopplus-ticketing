@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Loop+ Ticketing Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root { --gold:#B59060; --ink:#232323; }
+  * { box-sizing:border-box; }
+  body { font-family:'Avenir Next','Segoe UI',Arial,sans-serif; margin:0; background:#faf8f5; color:var(--ink); }
+  header { background:var(--ink); color:#fff; padding:18px 24px; display:flex; align-items:baseline; gap:14px; flex-wrap:wrap; }
+  header h1 { font-size:19px; font-weight:500; margin:0; letter-spacing:.04em; }
+  header .meta { color:#cbb; font-size:12px; }
+  header .meta b { color:var(--gold); }
+  header button { margin-left:auto; background:none; border:1px solid #666; color:#ccc; border-radius:12px; padding:4px 12px; cursor:pointer; font-size:12px; }
+  .bar { padding:12px 24px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .bar button { border:1px solid #ddd; background:#fff; padding:6px 14px; border-radius:16px; cursor:pointer; font-size:13px; }
+  .bar button.active { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .bar input { flex:1; min-width:180px; padding:7px 12px; border:1px solid #ddd; border-radius:6px; font-size:13px; }
+  main { padding:0 16px 40px; overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.06); min-width:900px; }
+  th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.08em; color:#888; padding:12px 14px; border-bottom:2px solid var(--gold); }
+  td { padding:13px 14px; border-bottom:1px solid #eee; vertical-align:top; font-size:13px; }
+  .type { font-weight:600; } .type .code { color:var(--gold); }
+  .desc { max-width:420px; } .desc .sub { color:#888; font-size:11px; margin-top:4px; }
+  .hotel { font-weight:600; } .sender .mb { color:#999; font-size:11px; }
+  .pill { display:inline-block; padding:4px 12px; border-radius:12px; font-size:12px; font-weight:600; white-space:nowrap; }
+  .Open { background:#fde8e8; color:#b03030; } .InProgress { background:#fdf3e0; color:#9a6b1f; } .Closed { background:#e6f2ec; color:#2e7d52; }
+  .shots img { width:100px; border:1px solid #ddd; border-radius:4px; cursor:pointer; display:block; margin-bottom:6px; }
+  .empty { color:#bbb; } .note { font-size:11px; color:#999; margin-top:4px; font-style:italic; }
+  .act { border:1px solid #ccc; background:#fff; padding:4px 10px; border-radius:12px; cursor:pointer; font-size:11px; }
+  .act:hover { background:var(--ink); color:#fff; }
+  #lightbox { position:fixed; inset:0; background:rgba(0,0,0,.85); display:none; align-items:center; justify-content:center; z-index:9; }
+  #lightbox img { max-width:94%; max-height:94%; }
+  #login { max-width:340px; margin:12vh auto; background:#fff; padding:32px; border-radius:8px; box-shadow:0 2px 12px rgba(0,0,0,.08); }
+  #login h2 { font-weight:500; margin-top:0; }
+  #login input { width:100%; padding:10px; margin:8px 0; border:1px solid #ddd; border-radius:6px; font-size:14px; }
+  #login button { width:100%; padding:11px; background:var(--ink); color:#fff; border:0; border-radius:6px; font-size:14px; cursor:pointer; margin-top:8px; }
+  #login .err { color:#b03030; font-size:12px; min-height:16px; }
+  #login .hint { color:#999; font-size:11px; margin-top:12px; }
+  #app { display:none; }
+</style></head><body>
+<div id="login">
+  <h2>Loop+ Ticketing</h2>
+  <div style="color:#888;font-size:12px">Sign in with your dashboard account</div>
+  <input id="email" type="email" value="clementy@mohg.com" autocomplete="username">
+  <input id="pw" type="password" placeholder="Password" autocomplete="current-password">
+  <button id="loginBtn">Sign in</button>
+  <div class="err" id="loginErr"></div>
+  <div class="hint">Data is protected by row-level security: only clementy@mohg.com can read or change tickets.</div>
+</div>
+<div id="app">
+<header><h1>Loop+ Ticketing Dashboard</h1><span class="meta" id="counts"></span><span class="meta" id="stamp"></span><button id="signout">Sign out</button></header>
+<div class="bar">
+  <button data-f="All" class="active">All</button><button data-f="Open">Open</button><button data-f="In Progress">In Progress</button><button data-f="Closed">Closed</button>
+  <input id="q" placeholder="Search hotel, sender, subject, issue type...">
+</div>
+<main><table><thead><tr>
+<th>Issue Type</th><th>Issue description</th><th>Hotel Code</th><th>Ticket Submission Sender</th><th>Status</th><th>Screenshots</th><th></th>
+</tr></thead><tbody id="rows"></tbody></table></main>
+</div>
+<div id="lightbox" onclick="this.style.display='none'"><img id="lbimg"></div>
+<script>
+const CFG = { url: 'https://tapytcbwnidvnfkdvkdn.supabase.co', key: 'sb_publishable_IXsmfVnnTIBl2x7vi-4k3g_mCzfipIX' };
+const sb = supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'loopplus_dash_auth_v1' } });
+let DATA = [], filter = localStorage.getItem('dashFilter') || 'All', q = localStorage.getItem('dashQ') || '';
+
+async function load() {
+  const { data, error } = await sb.from('loopplus_tickets').select('*').order('last_update', { ascending: false });
+  if (error) { console.error(error); return; }
+  DATA = data || [];
+  render();
+  document.getElementById('stamp').textContent = 'Synced: ' + new Date().toLocaleString('en-GB', { timeZone: 'Asia/Hong_Kong' }) + ' HKT';
+}
+async function setStatus(id, status) {
+  const { error } = await sb.from('loopplus_tickets').update({ status, last_update: new Date().toISOString().slice(0,16).replace('T',' ') }).eq('id', id);
+  if (error) { alert('Update failed: ' + error.message); return; }
+  await load();
+}
+function render() {
+  document.querySelectorAll('.bar button').forEach(b => b.classList.toggle('active', b.dataset.f === filter));
+  document.getElementById('q').value = q;
+  const ql = q.toLowerCase();
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const rows = DATA.filter(t => (filter === 'All' || t.status === filter) && (!ql || JSON.stringify(t).toLowerCase().includes(ql)));
+  document.getElementById('rows').innerHTML = rows.map(t => `<tr>
+    <td class="type"><span class="code">${esc(t.issue_type)}</span><div class="sub" style="color:#bbb;font-size:10px">${esc(t.id)}</div></td>
+    <td class="desc">${esc(t.description)}<div class="sub">${esc(t.subject)} &middot; ${esc(t.time)}</div>${t.notes ? `<div class="note">${esc(t.notes)}</div>` : ''}</td>
+    <td class="hotel">${esc(t.hotel_code || '-')}</td>
+    <td class="sender">${esc(t.sender)}<div class="mb">${esc(t.mailbox)}</div></td>
+    <td><span class="pill ${(t.status||'').replace(/ /g,'')}">${esc(t.status)}</span></td>
+    <td class="shots">${(t.images && t.images.length) ? t.images.map((im,i) => `<img src="${im.dataUrl}" onclick="event.stopPropagation();document.getElementById('lbimg').src='${im.dataUrl}';document.getElementById('lightbox').style.display='flex'">`).join('') : '<span class="empty">-</span>'}</td>
+    <td>${t.status === 'Closed' ? `<button class="act" onclick="setStatus('${esc(t.id)}','In Progress')">Reopen</button>` : `<button class="act" onclick="setStatus('${esc(t.id)}','Closed')">Close</button>`}</td>
+  </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;color:#999;padding:40px">No tickets match.</td></tr>';
+  const c = { Open:0, 'In Progress':0, Closed:0 };
+  DATA.forEach(t => { if (c[t.status] !== undefined) c[t.status]++; });
+  document.getElementById('counts').innerHTML = `<b>${c.Open}</b> open &nbsp; <b>${c['In Progress']}</b> in progress &nbsp; <b>${c.Closed}</b> closed &nbsp; (${DATA.length} total)`;
+}
+document.querySelectorAll('.bar button').forEach(b => b.onclick = () => { filter = b.dataset.f; localStorage.setItem('dashFilter', filter); render(); });
+document.getElementById('q').oninput = e => { q = e.target.value; localStorage.setItem('dashQ', q); render(); };
+document.getElementById('signout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+document.getElementById('loginBtn').onclick = async () => {
+  document.getElementById('loginErr').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email: document.getElementById('email').value.trim(), password: document.getElementById('pw').value });
+  if (error) document.getElementById('loginErr').textContent = error.message;
+};
+document.getElementById('pw').addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('loginBtn').click(); });
+
+sb.auth.onAuthStateChange((event, session) => {
+  const authed = !!session;
+  document.getElementById('login').style.display = authed ? 'none' : 'block';
+  document.getElementById('app').style.display = authed ? 'block' : 'none';
+  if (authed) load();
+});
+setInterval(() => { if (document.getElementById('app').style.display === 'block') load(); }, 60000);
+</script></body></html>
