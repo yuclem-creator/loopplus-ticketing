@@ -24,6 +24,7 @@
   .hotel { font-weight:600; } .sender .mb { color:#999; font-size:11px; }
   .pill { display:inline-block; padding:4px 12px; border-radius:12px; font-size:12px; font-weight:600; white-space:nowrap; }
   .Open { background:#fde8e8; color:#b03030; } .InProgress { background:#fdf3e0; color:#9a6b1f; } .Closed { background:#e6f2ec; color:#2e7d52; }
+  .Pending { background:#fff7e0; color:#8a5a00; border:2px solid #e0a800; font-weight:700; }
   .shots img { width:100px; border:1px solid #ddd; border-radius:4px; cursor:pointer; display:block; margin-bottom:6px; }
   .empty { color:#bbb; } .note { font-size:11px; color:#999; margin-top:4px; font-style:italic; }
   .act { border:1px solid #ccc; background:#fff; padding:4px 10px; border-radius:12px; cursor:pointer; font-size:11px; }
@@ -106,7 +107,7 @@ function render() {
     <td class="desc">${esc(t.description)}<div class="sub">${esc(t.subject)} &middot; ${esc(t.time)}</div>${t.email_link ? `<div class="sub"><a href="${esc(t.email_link)}" target="_blank" style="color:#B59060;font-weight:600">Open email thread &rarr;</a></div>` : ''}${t.notes ? `<div class="note">${esc(t.notes)}</div>` : ''}</td>
     <td class="hotel">${esc(t.hotel_code || '-')}</td>
     <td class="sender">${esc(t.sender)}<div class="mb">${esc(t.mailbox)}</div></td>
-    <td><span class="pill ${(t.status||'').replace(/ /g,'')}">${esc(t.status)}</span><div style="font-size:10px;margin-top:4px;color:${t.close_rule === 'action' ? '#B59060' : '#aaa'}">${t.close_rule === 'action' ? 'Closes on your action' : 'Needs submitter confirmation'}</div></td>
+    <td><span class="pill ${(t.status||'').replace(/ /g,'')}">${esc(t.status)}</span>${t.pending_confirmation && t.status === 'In Progress' ? '<div style="margin-top:4px"><span class="pill Pending">Pending Confirmation</span></div>' : ''}<div style="font-size:10px;margin-top:4px;color:${t.close_rule === 'action' ? '#B59060' : '#aaa'}">${t.close_rule === 'action' ? 'Closes on your action' : 'Needs submitter confirmation'}</div></td>
     <td class="shots">${(t.images && t.images.length) ? t.images.map((im,i) => `<img src="${im.dataUrl}" onclick="event.stopPropagation();document.getElementById('lbimg').src='${im.dataUrl}';document.getElementById('lightbox').style.display='flex'">`).join('') : '<span class="empty">-</span>'}</td>
     <td>${t.status === 'Closed' ? `<button class="act" onclick="setStatus('${esc(t.id)}','In Progress')">Reopen</button>` : `<button class="act" onclick="setStatus('${esc(t.id)}','Closed')">Close</button>`}</td>
   </tr>`).join('') || '<tr><td colspan="7" style="text-align:center;color:#999;padding:40px">No tickets match.</td></tr>';
