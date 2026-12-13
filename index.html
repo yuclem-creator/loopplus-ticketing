@@ -48,7 +48,7 @@
   <div class="hint">Data is protected by row-level security: only clementy@mohg.com can read or change tickets.</div>
 </div>
 <div id="app">
-<header><h1>Loop+ Ticketing Dashboard</h1><span class="meta" id="counts"></span><span class="meta" id="stamp"></span><button id="signout">Sign out</button></header>
+<header><h1>Loop+ Ticketing Dashboard</h1><span class="meta" id="counts"></span><span class="meta" id="stamp"></span><button id="refresh" title="Request a fresh Outlook scan (laptop must be on)">Refresh</button><button id="signout">Sign out</button></header>
 <div class="bar">
   <button data-f="All" class="active">All</button><button data-f="Open">Open</button><button data-f="In Progress">In Progress</button><button data-f="Closed">Closed</button>
   <input id="q" placeholder="Search hotel, sender, subject, issue type...">
@@ -97,6 +97,18 @@ function render() {
 document.querySelectorAll('.bar button').forEach(b => b.onclick = () => { filter = b.dataset.f; localStorage.setItem('dashFilter', filter); render(); });
 document.getElementById('q').oninput = e => { q = e.target.value; localStorage.setItem('dashQ', q); render(); };
 document.getElementById('signout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+document.getElementById('refresh').onclick = async () => {
+  const btn = document.getElementById('refresh');
+  btn.disabled = true; btn.textContent = 'Scan requested...';
+  const { error } = await sb.from('loopplus_requests').insert({});
+  if (error) { alert('Could not request a scan: ' + error.message); }
+  else {
+    document.getElementById('stamp').textContent = 'Scan requested - your laptop will scan Outlook shortly. This page updates automatically.';
+    setTimeout(load, 45000);
+  }
+  setTimeout(() => { btn.disabled = false; btn.textContent = 'Refresh'; }, 15000);
+  await load();
+};
 document.getElementById('loginBtn').onclick = async () => {
   document.getElementById('loginErr').textContent = '';
   const { error } = await sb.auth.signInWithPassword({ email: document.getElementById('email').value.trim(), password: document.getElementById('pw').value });
